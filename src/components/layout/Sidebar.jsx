@@ -4,8 +4,8 @@ import { useAuth } from '../../context/AuthContext';
 import { resolvePharmacyLogo } from '../../utils/logoUtils';
 
 const links = [
-  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/billing', label: 'Billing', icon: Receipt },
+  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/medicines', label: 'Medicine Catalog', icon: Package },
   { to: '/inventory', label: 'Inventory', icon: Boxes },
   { to: '/purchases', label: 'Purchases', icon: ShoppingCart },

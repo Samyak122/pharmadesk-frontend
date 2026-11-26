@@ -14,7 +14,7 @@ export function LoginPage() {
     setError('');
     try {
       await login(form);
-      navigate('/dashboard');
+      navigate('/billing');
     } catch (err) {
       setError(err.response?.data?.message || 'Unable to sign in.');
     }
@@ -23,7 +23,7 @@ export function LoginPage() {
   const startDemo = () => {
     setError('');
     enterDemoMode();
-    navigate('/dashboard');
+    navigate('/billing');
   };
 
   return (

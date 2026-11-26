@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Search, ReceiptText, UserPlus, PlusCircle, Trash2 } from 'lucide-react';
 import { EmptyState } from '../components/common/EmptyState';
@@ -26,6 +26,7 @@ export function BillingPage() {
   const [customerModalOpen, setCustomerModalOpen] = useState(false);
   const [customerForm, setCustomerForm] = useState({ customer_name: '', phone: '', email: '', address: '' });
   const [searchTerm, setSearchTerm] = useState('');
+  const medicineSearchInputRef = useRef(null);
   const [medicineSearching, setMedicineSearching] = useState(false);
   const debouncedMedicineSearch = useDebouncedValue(searchTerm, 300);
   const [medicineResults, setMedicineResults] = useState([]);
@@ -47,6 +48,10 @@ export function BillingPage() {
   const [gstPercent, setGstPercent] = useState(0);
   const [discountAmount, setDiscountAmount] = useState(0);
   const { showToast } = useToast();
+
+  useEffect(() => {
+    medicineSearchInputRef.current?.focus();
+  }, []);
 
   const normalizeInvoiceForPreview = (invoice, extra = {}) => {
     if (!invoice) return null;
@@ -477,7 +482,14 @@ export function BillingPage() {
               </div>
               <div className="mt-4 space-y-3">
                 <div className="w-full">
-                  <SearchField value={searchTerm} onChange={searchMedicineCatalog} placeholder="Search medicine" loading={medicineSearching} />
+                  <SearchField
+                    inputRef={medicineSearchInputRef}
+                    value={searchTerm}
+                    onChange={searchMedicineCatalog}
+                    placeholder="Search medicine name"
+                    loading={medicineSearching}
+                    className="border-slate-300 bg-white py-4 text-base shadow-sm focus:border-emerald-500"
+                  />
                 </div>
                 {medicineResults.length ? (
                   <div className="rounded-2xl border border-slate-200 bg-white p-2">
