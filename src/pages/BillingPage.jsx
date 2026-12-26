@@ -24,7 +24,7 @@ export function BillingPage() {
   const debouncedCustomerSearch = useDebouncedValue(customerSearch, 300);
   const [selectedCustomer, setSelectedCustomer] = useState(null);
   const [customerModalOpen, setCustomerModalOpen] = useState(false);
-  const [customerForm, setCustomerForm] = useState({ customer_name: '', phone: '', email: '', address: '' });
+  const [customerForm, setCustomerForm] = useState({ customer_name: '', phone: '' });
   const [searchTerm, setSearchTerm] = useState('');
   const medicineSearchInputRef = useRef(null);
   const [medicineSearching, setMedicineSearching] = useState(false);
@@ -238,14 +238,10 @@ export function BillingPage() {
       return;
     }
     const nextQty = calculateIndividualSaleUnits({ saleUnit, quantity: saleQuantity, unitsPerPack });
-    const availableQty = availableBatches
-      .filter((batch) => saleUnit !== 'pack' || Number(batch.units_per_pack || 1) === unitsPerPack)
-      .reduce((sum, batch) => {
-        const batchQuantity = Number(batch.quantity || 0);
-        return sum + (saleUnit === 'pack'
-          ? Math.floor(batchQuantity / unitsPerPack) * unitsPerPack
-          : batchQuantity);
-      }, 0);
+    const batchQuantity = Number(selectedBatch.quantity || 0);
+    const availableQty = saleUnit === 'pack'
+      ? Math.floor(batchQuantity / unitsPerPack) * unitsPerPack
+      : batchQuantity;
 
     if (nextQty > availableQty) {
       showToast(`Only ${availableQty} units available in the selected batch.`, 'error');
@@ -326,6 +322,7 @@ export function BillingPage() {
         discount_amount: Number(discountAmount || 0),
         items: cart.map((item) => ({
           medicine_id: Number(item.medicine_id),
+          stock_id: Number(item.stock_id),
           quantity: Number(item.quantity || 0),
           unit_price: Number(item.unit_price || 0),
           discount_amount: Number(discountAmount || 0),
@@ -337,14 +334,34 @@ export function BillingPage() {
       };
 
       const response = await createInvoice(payload);
-      const createdInvoice = response?.data?.invoice || response?.invoice || response?.data || null;
-      const previewItems = (cart || []).map((item) => ({
-        ...item,
-        unit_price: Number(item.unit_price || 0),
-        quantity: Number(item.quantity || 0),
-        gst_percent: Number(gstPercent || 0),
-        gst_amount: Number((((Number(item.unit_price || 0) * Number(item.quantity || 0)) * Number(gstPercent || 0)) / 100).toFixed(2)),
-      }));
+      const createdResult = response?.data || response;
+      const createdInvoice = createdResult?.invoice || response?.invoice || response?.data || null;
+      const savedItems = createdResult?.items;
+      const previewItems = savedItems?.length
+        ? savedItems.map((savedItem) => {
+          const sourceItem = cart.find((item) => Number(item.stock_id) === Number(savedItem.stock_id));
+          const unitPrice = Number(savedItem.unit_price || 0);
+          const quantity = Number(savedItem.quantity || 0);
+          const lineSubtotal = unitPrice * quantity;
+          return {
+            ...sourceItem,
+            ...savedItem,
+            medicine_name: sourceItem?.medicine_name || 'Medicine',
+            batch_no: sourceItem?.batch_no || '—',
+            expiry_date: sourceItem?.expiry_date || '—',
+            unit_price: unitPrice,
+            quantity,
+            gst_percent: Number(gstPercent || 0),
+            gst_amount: Number(((lineSubtotal * Number(gstPercent || 0)) / 100).toFixed(2)),
+          };
+        })
+        : (cart || []).map((item) => ({
+          ...item,
+          unit_price: Number(item.unit_price || 0),
+          quantity: Number(item.quantity || 0),
+          gst_percent: Number(gstPercent || 0),
+          gst_amount: Number((((Number(item.unit_price || 0) * Number(item.quantity || 0)) * Number(gstPercent || 0)) / 100).toFixed(2)),
+        }));
       const previewSubtotal = previewItems.reduce((sum, item) => sum + Number(item.unit_price || 0) * Number(item.quantity || 0), 0);
       const previewGstAmount = previewItems.reduce((sum, item) => sum + Number(item.gst_amount || 0), 0);
       const invoiceWithItems = normalizeInvoiceForPreview({
@@ -355,7 +372,7 @@ export function BillingPage() {
         payment_status: payload.payment_status,
         discount_amount: Number(payload.discount_amount || 0),
         gst_percent: Number(payload.gst_percent || 0),
-        total_amount: Number((previewSubtotal - Number(payload.discount_amount || 0) + previewGstAmount).toFixed(2)),
+        total_amount: Number(createdResult?.totals?.totalAmount ?? createdInvoice?.total_amount ?? (previewSubtotal - Number(payload.discount_amount || 0) + previewGstAmount)),
         items: previewItems,
       }, {
         customer: selectedCustomer || null,
@@ -402,7 +419,7 @@ export function BillingPage() {
       setCustomers((prev) => [created, ...prev]);
       setSelectedCustomer(created);
       setCustomerModalOpen(false);
-      setCustomerForm({ customer_name: '', phone: '', email: '', address: '' });
+      setCustomerForm({ customer_name: '', phone: '' });
       showToast('Customer added and selected', 'success');
     } catch (err) {
       showToast(err.response?.data?.message || 'Unable to add customer', 'error');
@@ -706,9 +723,7 @@ export function BillingPage() {
       <Modal open={customerModalOpen} title="Add Customer" description="Create a customer record that can be reused for billing." onClose={() => setCustomerModalOpen(false)}>
         <form onSubmit={addCustomer} className="space-y-3">
           <input className="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm" placeholder="Customer name" value={customerForm.customer_name} onChange={(e) => setCustomerForm({ ...customerForm, customer_name: e.target.value })} required />
-          <input className="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm" placeholder="Phone" value={customerForm.phone} onChange={(e) => setCustomerForm({ ...customerForm, phone: e.target.value })} required />
-                  <input className="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm" placeholder="Email (optional)" value={customerForm.email} onChange={(e) => setCustomerForm({ ...customerForm, email: e.target.value })} />
-                  <input className="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm" placeholder="Address (optional)" value={customerForm.address} onChange={(e) => setCustomerForm({ ...customerForm, address: e.target.value })} />
+          <input className="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm" placeholder="Mobile number" value={customerForm.phone} onChange={(e) => setCustomerForm({ ...customerForm, phone: e.target.value })} required />
           <button type="submit" className="w-full rounded-2xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white">Save Customer</button>
         </form>
       </Modal>

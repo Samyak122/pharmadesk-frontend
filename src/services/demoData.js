@@ -57,7 +57,7 @@ const clone = (value) => structuredClone(value);
 let state;
 
 export function resetDemoData() {
-  state = { medicines: clone(medicines), customers: clone(customers), suppliers: clone(suppliers), inventory: clone(inventory), invoices: clone(invoices), purchases: clone(purchases), settings: clone(settings) };
+  state = { medicines: clone(medicines), customers: clone(customers), suppliers: clone(suppliers), inventory: clone(inventory), inventoryAdjustments: [], invoices: clone(invoices), purchases: clone(purchases), settings: clone(settings) };
 }
 
 resetDemoData();

@@ -85,11 +85,178 @@ export async function listInventory(filters = {}) {
 export async function updateInventory(stockId, payload) {
   if (demo()) {
     const batch = getDemoData().inventory.find((item) => item.stock_id === Number(stockId));
-    if (batch) Object.assign(batch, payload);
+    if (!batch) return demoResult(undefined);
+    const quantity = payload.quantity === undefined ? Number(batch.quantity) : Number(payload.quantity);
+    const unitsPerPack = payload.units_per_pack === undefined ? Number(batch.units_per_pack || 1) : Number(payload.units_per_pack);
+    if (quantity !== Number(batch.quantity) || unitsPerPack !== Number(batch.units_per_pack || 1)) {
+      await adjustInventory(stockId, {
+        adjustment_type: 'quantity',
+        expected_value: Number(batch.quantity),
+        new_value: quantity,
+        ...(unitsPerPack !== Number(batch.units_per_pack || 1)
+          ? { expected_units_per_pack: Number(batch.units_per_pack || 1), new_units_per_pack: unitsPerPack }
+          : {}),
+        reason: payload.reason || 'Inventory quantity updated',
+      });
+    }
+    if (payload.location !== undefined && String(payload.location).trim() !== String(batch.location || '')) {
+      await adjustInventory(stockId, {
+        adjustment_type: 'rack_location',
+        expected_value: String(batch.location || ''),
+        new_value: String(payload.location).trim(),
+        reason: payload.reason || 'Rack location updated',
+      });
+    }
+    const inventoryPayload = { ...payload };
+    delete inventoryPayload.quantity;
+    delete inventoryPayload.units_per_pack;
+    delete inventoryPayload.location;
+    delete inventoryPayload.reason;
+    Object.assign(batch, inventoryPayload);
     return demoResult(batch);
   }
   const { data } = await api.put(`/inventory/${stockId}`, payload);
   return data;
+}
+
+export async function updateInventoryLocation(stockId, payload) {
+  if (demo()) {
+    const batch = getDemoData().inventory.find((item) => item.stock_id === Number(stockId));
+    if (!batch) return demoResult(undefined);
+    return adjustInventory(stockId, {
+      adjustment_type: 'rack_location',
+      expected_value: String(batch.location || ''),
+      new_value: payload.location,
+      reason: payload.reason || 'Rack location updated',
+    });
+  }
+  const { data } = await api.patch(`/inventory/${stockId}/location`, payload);
+  return data;
+}
+
+export async function updateInventorySellingPrice(stockId, payload) {
+  if (demo()) {
+    const data = getDemoData();
+    const selected = data.inventory.find((item) => item.stock_id === Number(stockId));
+    if (!selected) return demoResult({ data: [] });
+    const updated = data.inventory.filter((item) => (
+      item.is_active !== false
+      && (payload.scope === 'all_batches'
+        ? item.medicine_id === selected?.medicine_id
+        : item.stock_id === Number(stockId))
+    ));
+    await adjustInventory(stockId, {
+      adjustment_type: 'selling_price',
+      expected_value: Number(payload.expected_selling_price ?? selected.selling_price),
+      new_value: Number(payload.new_selling_price),
+      scope: payload.scope || 'selected_batch',
+      reason: payload.reason || 'Selling price updated',
+    });
+    return demoResult({ data: updated });
+  }
+  const { data } = await api.patch(`/inventory/${stockId}/selling-price`, payload);
+  return data;
+}
+
+export async function adjustInventory(stockId, payload) {
+  if (demo()) {
+    const data = getDemoData();
+    const selected = data.inventory.find((item) => item.stock_id === Number(stockId));
+    if (!selected) throw new Error('Inventory batch not found');
+    const medicine = data.medicines.find((item) => item.medicine_id === selected.medicine_id);
+    const type = payload.adjustment_type;
+    const isPrice = payload.adjustment_type === 'selling_price';
+    const numericValue = Number(payload.new_value);
+    if (!String(payload.reason || '').trim()) throw new Error('Reason for adjustment is required.');
+    if ((type === 'schedule_h1' || type === 'narcotic') && !String(payload.authorization_reference || '').trim()) {
+      throw new Error('Authorization / register reference is required.');
+    }
+    if (type === 'rack_location' && (!String(payload.new_value || '').trim() || String(payload.new_value).trim().length > 100)) {
+      throw new Error('Rack location must be between 1 and 100 characters.');
+    }
+    if (type === 'quantity' || type === 'schedule_h1' || type === 'narcotic') {
+      if (!Number.isInteger(numericValue) || numericValue < 0) throw new Error('Quantity must be a non-negative whole number.');
+    } else if (isPrice && (!Number.isFinite(numericValue) || numericValue < 0 || numericValue > 9999999999.99 || Math.round(numericValue * 100) / 100 !== numericValue)) {
+      throw new Error('Enter a valid selling price with up to two decimal places.');
+    }
+    if (isPrice && !['selected_batch', 'all_batches'].includes(payload.scope)) {
+      throw new Error('Select a valid selling price adjustment scope.');
+    }
+    if (type === 'quantity' && payload.new_units_per_pack !== undefined
+      && (!Number.isInteger(Number(payload.new_units_per_pack)) || Number(payload.new_units_per_pack) < 1)) {
+      throw new Error('Units per pack must be a positive whole number.');
+    }
+    const currentValue = payload.adjustment_type === 'rack_location'
+      ? String(selected.location || '')
+      : Number(isPrice ? selected.selling_price : selected.quantity);
+    if (currentValue !== payload.expected_value) throw new Error('Inventory changed since it was loaded. Refresh and try again.');
+    if ((payload.adjustment_type === 'schedule_h1' && !medicine?.is_schedule_h1)
+      || (payload.adjustment_type === 'narcotic' && !medicine?.is_narcotic)) {
+      throw new Error('This medicine is not classified for the selected regulated stock adjustment.');
+    }
+
+    const batches = isPrice && payload.scope === 'all_batches'
+      ? data.inventory.filter((item) => item.is_active !== false && item.medicine_id === selected.medicine_id)
+      : [selected];
+    const nextValue = payload.adjustment_type === 'rack_location' ? String(payload.new_value).trim() : numericValue;
+    const changesPackSize = payload.adjustment_type === 'quantity'
+      && payload.new_units_per_pack !== undefined
+      && Number(payload.new_units_per_pack) !== Number(selected.units_per_pack || 1);
+    const changedBatches = batches.filter((batch) => {
+      const current = payload.adjustment_type === 'rack_location'
+        ? String(batch.location || '')
+        : Number(isPrice ? batch.selling_price : batch.quantity);
+      return current !== nextValue || (batch.stock_id === selected.stock_id && changesPackSize);
+    });
+    if (changedBatches.length === 0) throw new Error('The new value must be different from the current value.');
+    changedBatches.forEach((batch) => {
+      const previousUnitsPerPack = Number(batch.units_per_pack || 1);
+      const changesBatchPackSize = payload.adjustment_type === 'quantity'
+        && payload.new_units_per_pack !== undefined;
+      const previousValue = payload.adjustment_type === 'rack_location'
+        ? String(batch.location || '')
+        : changesBatchPackSize
+          ? `${batch.quantity} individual units; ${previousUnitsPerPack} units per pack`
+          : String(isPrice ? batch.selling_price : batch.quantity);
+      if (payload.adjustment_type === 'rack_location') batch.location = nextValue;
+      else if (isPrice) batch.selling_price = Number(payload.new_value);
+      else batch.quantity = Number(payload.new_value);
+      if (payload.adjustment_type === 'quantity' && payload.new_units_per_pack !== undefined) {
+        batch.units_per_pack = Number(payload.new_units_per_pack);
+      }
+
+      data.inventoryAdjustments.unshift({
+        adjustment_id: Date.now() + Math.random(),
+        medicine_id: batch.medicine_id,
+        stock_id: batch.stock_id,
+        medicine_name: data.medicines.find((medicine) => medicine.medicine_id === batch.medicine_id)?.medicine_name || 'Unknown',
+        batch_no: batch.batch_no,
+        adjustment_type: payload.adjustment_type,
+        previous_value: previousValue,
+        updated_value: changesBatchPackSize
+          ? `${payload.new_value} individual units; ${Number(payload.new_units_per_pack)} units per pack`
+          : String(payload.new_value),
+        reason: payload.reason,
+        authorization_reference: payload.authorization_reference || null,
+        adjusted_at: new Date().toISOString(),
+        staff_name: 'Demo User',
+      });
+    });
+    return selected;
+  }
+  const { data } = await api.patch(`/inventory/${stockId}/adjustment`, payload);
+  return data?.data;
+}
+
+export async function getInventoryAdjustmentHistory(stockId) {
+  if (demo()) {
+    const adjustments = getDemoData().inventoryAdjustments || [];
+    return stockId
+      ? adjustments.filter((item) => item.stock_id === Number(stockId))
+      : adjustments.slice(0, 200);
+  }
+  const { data } = await api.get('/inventory/adjustment-history', { params: stockId ? { stock_id: stockId } : {} });
+  return data || [];
 }
 
 export async function deleteInventory(stockId) {

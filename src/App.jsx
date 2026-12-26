@@ -15,6 +15,9 @@ import { ReportsPage } from './pages/ReportsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { Loader } from './components/common/Loader';
+import { AdminAuthProvider, useAdminAuth } from './context/AdminAuthContext';
+import { AdminLoginPage } from './pages/AdminLoginPage';
+import { AdminDashboardPage } from './pages/AdminDashboardPage';
 
 function ProtectedLayout({ children }) {
   return (
@@ -37,6 +40,16 @@ function ProtectedRoute({ children }) {
 
 function AppRoutes() {
   const { user, loading } = useAuth();
+  const adminLocation = window.location.pathname.startsWith('/admin');
+  if (adminLocation) {
+    return (
+      <Routes>
+        <Route path="/admin" element={<AdminLoginPage />} />
+        <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
+        <Route path="/admin/*" element={<Navigate to="/admin/dashboard" replace />} />
+      </Routes>
+    );
+  }
   if (loading) return <Loader label="Loading GenPharma" />;
 
   return (
@@ -63,7 +76,9 @@ function AppRoutes() {
 export default function App() {
   return (
     <AuthProvider>
-      <AppRoutes />
+      <AdminAuthProvider>
+        <AppRoutes />
+      </AdminAuthProvider>
     </AuthProvider>
   );
 }

@@ -156,7 +156,7 @@ export function CustomersPage() {
   const [selectedCustomer, setSelectedCustomer] = useState(null);
   const [history, setHistory] = useState(null);
   const [settings, setSettings] = useState(null);
-  const [customerForm, setCustomerForm] = useState({ customer_name: '', phone: '', email: '', address: '', date_of_birth: '' });
+  const [customerForm, setCustomerForm] = useState({ customer_name: '', phone: '' });
   const [previewInvoice, setPreviewInvoice] = useState(null);
   const [previewModalOpen, setPreviewModalOpen] = useState(false);
   const [editingInvoice, setEditingInvoice] = useState(null);
@@ -208,7 +208,7 @@ export function CustomersPage() {
 
   const openCustomerModal = (customer = null) => {
     setSelectedCustomer(customer);
-    setCustomerForm(customer ? { customer_name: customer.customer_name || '', phone: customer.phone || '', email: customer.email || '', address: customer.address || '', date_of_birth: customer.date_of_birth || '' } : { customer_name: '', phone: '', email: '', address: '', date_of_birth: '' });
+    setCustomerForm(customer ? { customer_name: customer.customer_name || '', phone: customer.phone || '' } : { customer_name: '', phone: '' });
     setModalOpen(true);
   };
 
@@ -422,13 +422,10 @@ export function CustomersPage() {
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <h3 className="font-semibold text-slate-900">{customer.customer_name}</h3>
-                  <p className="mt-2 text-sm text-slate-500">Phone: {customer.phone}</p>
-                  <p className="text-sm text-slate-500">DOB: {customer.date_of_birth || 'Not provided'}</p>
-                  <p className="text-sm text-slate-500">Email: {customer.email || '—'}</p>
+                  <p className="mt-2 text-sm text-slate-500">Mobile: {customer.phone}</p>
                 </div>
                 <button type="button" onClick={() => inspectHistory(customer)} className="rounded-full border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-600">History</button>
               </div>
-              <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-3 text-sm text-slate-600">Address: {customer.address || '—'}</div>
             </div>
           ))}
         </div>
@@ -448,10 +445,7 @@ export function CustomersPage() {
           <div className="px-5 py-4 sm:px-6">
             <form onSubmit={saveCustomer} className="space-y-3">
               <input className="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm" placeholder="Customer name" value={customerForm.customer_name} onChange={(e) => setCustomerForm({ ...customerForm, customer_name: e.target.value })} required />
-              <input className="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm" placeholder="Phone" value={customerForm.phone} onChange={(e) => setCustomerForm({ ...customerForm, phone: e.target.value })} required />
-              <input className="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm" type="date" value={customerForm.date_of_birth || ''} onChange={(e) => setCustomerForm({ ...customerForm, date_of_birth: e.target.value })} />
-              <input className="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm" placeholder="Email (optional)" value={customerForm.email} onChange={(e) => setCustomerForm({ ...customerForm, email: e.target.value })} />
-              <input className="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm" placeholder="Address (optional)" value={customerForm.address} onChange={(e) => setCustomerForm({ ...customerForm, address: e.target.value })} />
+              <input className="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm" placeholder="Mobile number" value={customerForm.phone} onChange={(e) => setCustomerForm({ ...customerForm, phone: e.target.value })} required />
               <button type="submit" className="w-full rounded-2xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white">Save Customer</button>
             </form>
           </div>
