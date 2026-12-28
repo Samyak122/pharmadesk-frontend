@@ -7,13 +7,12 @@ import { Navigate, useNavigate } from 'react-router-dom';
 import adminApi from '../api/adminClient';
 import { useAdminAuth } from '../context/AdminAuthContext';
 import { Loader } from '../components/common/Loader';
-import { PharmacistManagement } from '../components/admin/PharmacistManagement';
+import { PharmacyManagement } from '../components/admin/PharmacyManagement';
 
 const navItems = [
   ['overview', 'Overview', LayoutDashboard],
   ['pharmacies', 'Pharmacies', Building2],
   ['users', 'Users', Users],
-  ['pharmacists', 'Pharmacist Management', Users],
   ['subscriptions', 'Subscriptions', CreditCard],
   ['reports', 'Reports', Activity],
   ['audit', 'Audit Logs', ShieldCheck],
@@ -49,14 +48,11 @@ export function AdminDashboardPage() {
   const [active, setActive] = useState('overview');
   const [mobileOpen, setMobileOpen] = useState(false);
   const [overview, setOverview] = useState(null);
-  const [pharmacies, setPharmacies] = useState([]);
   const [users, setUsers] = useState([]);
   const [subscriptions, setSubscriptions] = useState([]);
   const [logs, setLogs] = useState([]);
   const [reports, setReports] = useState(null);
   const [settings, setSettings] = useState({ platform_name: 'GenPharma', support_email: '', maintenance_mode: 'false' });
-  const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
   const [confirmation, setConfirmation] = useState(null);
   const [loadError, setLoadError] = useState('');
 
@@ -65,7 +61,6 @@ export function AdminDashboardPage() {
     setLoadError('');
     Promise.all([
       adminApi.get('/dashboard/overview').then(({ data }) => setOverview(data)).catch(() => setOverview(null)),
-      adminApi.get('/pharmacies').then(({ data }) => setPharmacies(data.pharmacies || [])).catch(() => setPharmacies([])),
       adminApi.get('/users').then(({ data }) => setUsers(data.users || [])).catch(() => setUsers([])),
       adminApi.get('/subscriptions').then(({ data }) => setSubscriptions(data.subscriptions || [])).catch(() => setSubscriptions([])),
       adminApi.get('/audit-logs').then(({ data }) => setLogs(data.logs || [])).catch(() => setLogs([])),
@@ -76,24 +71,6 @@ export function AdminDashboardPage() {
 
   if (loading) return <Loader label="Loading platform administration" />;
   if (!admin) return <Navigate to="/admin" replace />;
-
-  const filteredPharmacies = pharmacies.filter((pharmacy) => {
-    const matchesSearch = `${pharmacy.pharmacy_name} ${pharmacy.owner_name || ''} ${pharmacy.email || ''}`.toLowerCase().includes(search.toLowerCase());
-    const matchesStatus = statusFilter === 'all' || (statusFilter === 'active' ? pharmacy.is_active : pharmacy.is_active === false);
-    return matchesSearch && matchesStatus;
-  });
-
-  const changePharmacyStatus = (pharmacy) => {
-    setConfirmation({
-      title: pharmacy.is_active ? 'Suspend pharmacy?' : 'Activate pharmacy?',
-      message: `${pharmacy.pharmacy_name} will be ${pharmacy.is_active ? 'suspended' : 'activated'} across the platform.`,
-      action: async () => {
-        await adminApi.patch(`/pharmacies/${pharmacy.pharmacy_id}/status`, { is_active: !pharmacy.is_active });
-        setPharmacies((items) => items.map((item) => item.pharmacy_id === pharmacy.pharmacy_id ? { ...item, is_active: !item.is_active } : item));
-        setConfirmation(null);
-      },
-    });
-  };
 
   const changeUserStatus = async (user) => {
     setConfirmation({
@@ -116,7 +93,6 @@ export function AdminDashboardPage() {
   ] : [];
 
   const content = () => {
-    if (active === 'pharmacists') return <PharmacistManagement />;
     if (active === 'overview') {
       return (
         <div>
@@ -133,33 +109,7 @@ export function AdminDashboardPage() {
         </div>
       );
     }
-    if (active === 'pharmacies') {
-      return (
-        <div className="rounded-2xl border border-slate-200 bg-white">
-          <div className="flex flex-col gap-3 border-b border-slate-100 p-5 sm:flex-row">
-            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search pharmacies..." className="flex-1 rounded-xl border border-slate-200 px-4 py-2.5 text-sm" />
-            <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm">
-              <option value="all">All statuses</option><option value="active">Active</option><option value="suspended">Suspended</option>
-            </select>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-100 text-xs uppercase text-slate-400"><tr><th className="px-5 py-3">Pharmacy</th><th className="px-5 py-3">Users</th><th className="px-5 py-3">Registered</th><th className="px-5 py-3">Status</th><th className="px-5 py-3 text-right">Action</th></tr></thead>
-              <tbody>{filteredPharmacies.map((pharmacy) => (
-                <tr key={pharmacy.pharmacy_id} className="border-b border-slate-50 last:border-0">
-                  <td className="px-5 py-4"><p className="font-semibold text-slate-900">{pharmacy.pharmacy_name}</p><p className="text-xs text-slate-500">{pharmacy.email || 'No email'}</p></td>
-                  <td className="px-5 py-4">{pharmacy.user_count ?? '—'}</td>
-                  <td className="px-5 py-4 text-slate-500">{pharmacy.created_at ? new Date(pharmacy.created_at).toLocaleDateString() : '—'}</td>
-                  <td className="px-5 py-4"><StatusBadge active={pharmacy.is_active !== false} /></td>
-                  <td className="px-5 py-4 text-right"><button onClick={() => changePharmacyStatus(pharmacy)} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700">{pharmacy.is_active !== false ? 'Suspend' : 'Activate'}</button></td>
-                </tr>
-              ))}</tbody>
-            </table>
-          </div>
-          {!filteredPharmacies.length && <p className="p-8 text-center text-sm text-slate-500">No pharmacies found.</p>}
-        </div>
-      );
-    }
+    if (active === 'pharmacies') return <PharmacyManagement />;
     if (active === 'users') {
       return (
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
