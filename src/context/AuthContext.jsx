@@ -27,6 +27,12 @@ export function AuthProvider({ children }) {
     return data;
   };
 
+  const changeInitialPassword = async (credentials) => {
+    const { data } = await api.post('/auth/change-password', credentials);
+    logout();
+    return data;
+  };
+
   const enterDemoMode = () => {
     localStorage.removeItem('pharmadesk_token');
     localStorage.removeItem('pharmadesk_user');
@@ -57,7 +63,10 @@ export function AuthProvider({ children }) {
     setUser(null);
   };
 
-  const value = useMemo(() => ({ user, loading, isDemoMode, login, enterDemoMode, register, logout }), [user, loading, isDemoMode]);
+  const value = useMemo(
+    () => ({ user, loading, isDemoMode, login, changeInitialPassword, enterDemoMode, register, logout }),
+    [user, loading, isDemoMode]
+  );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

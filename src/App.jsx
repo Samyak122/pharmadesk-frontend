@@ -18,6 +18,7 @@ import { Loader } from './components/common/Loader';
 import { AdminAuthProvider, useAdminAuth } from './context/AdminAuthContext';
 import { AdminLoginPage } from './pages/AdminLoginPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
+import { FirstLoginPasswordChangePage } from './pages/FirstLoginPasswordChangePage';
 
 function ProtectedLayout({ children }) {
   return (
@@ -35,6 +36,7 @@ function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
   if (loading) return <Loader label="Authenticating GenPharma" />;
   if (!user) return <Navigate to="/login" replace />;
+  if (user.must_change_password) return <FirstLoginPasswordChangePage />;
   return children;
 }
 

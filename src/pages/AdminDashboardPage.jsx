@@ -7,11 +7,13 @@ import { Navigate, useNavigate } from 'react-router-dom';
 import adminApi from '../api/adminClient';
 import { useAdminAuth } from '../context/AdminAuthContext';
 import { Loader } from '../components/common/Loader';
+import { PharmacistManagement } from '../components/admin/PharmacistManagement';
 
 const navItems = [
   ['overview', 'Overview', LayoutDashboard],
   ['pharmacies', 'Pharmacies', Building2],
   ['users', 'Users', Users],
+  ['pharmacists', 'Pharmacist Management', Users],
   ['subscriptions', 'Subscriptions', CreditCard],
   ['reports', 'Reports', Activity],
   ['audit', 'Audit Logs', ShieldCheck],
@@ -114,6 +116,7 @@ export function AdminDashboardPage() {
   ] : [];
 
   const content = () => {
+    if (active === 'pharmacists') return <PharmacistManagement />;
     if (active === 'overview') {
       return (
         <div>
