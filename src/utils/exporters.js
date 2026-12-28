@@ -3,8 +3,26 @@ import autoTable from 'jspdf-autotable';
 import * as XLSX from 'xlsx';
 import { resolvePharmacyLogo } from './logoUtils';
 import { getInvoiceDrugClassification } from './drugClassification';
+import { getPharmacyInvoiceProfile } from './pharmacyInvoiceProfile';
 
 const formatExportColumnHeader = (column) => (column === 'drug_classification' ? 'Drug Classification' : column.replace(/_/g, ' '));
+
+async function loadLogoDataUrl(settings) {
+  const logo = resolvePharmacyLogo(settings);
+  if (logo.startsWith('data:image/')) return logo;
+
+  const response = await fetch(logo);
+  if (!response.ok) throw new Error('Unable to load pharmacy logo.');
+  const blob = await response.blob();
+  if (!blob.type.startsWith('image/')) throw new Error('The pharmacy logo URL did not return an image.');
+
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error('Unable to read pharmacy logo.'));
+    reader.readAsDataURL(blob);
+  });
+}
 
 export function exportReportExcel(reportName, rows, columns) {
   const worksheet = XLSX.utils.json_to_sheet(rows.map((row) => {
@@ -44,11 +62,12 @@ export function exportReportPdf(reportName, rows, columns, settings = {}) {
   doc.save(`${reportName}.pdf`);
 }
 
-export function exportInvoicePdf(invoice, settings = {}) {
+export async function exportInvoicePdf(invoice, settings = {}) {
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   const margin = 40;
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
+  const pharmacy = getPharmacyInvoiceProfile(settings);
   let y = 40;
 
   const rows = (invoice?.items || []).map((item) => {
@@ -77,21 +96,35 @@ export function exportInvoicePdf(invoice, settings = {}) {
     return row;
   });
 
+  let logoWarning = '';
   try {
-    doc.addImage(resolvePharmacyLogo(settings), 'JPEG', margin, y - 10, 60, 40);
-  } catch {
-    // ignore image load issues and fall back to text-only branding
+    const logoData = await loadLogoDataUrl(settings);
+    const logoType = logoData.match(/^data:image\/(jpeg|png|webp);/i)?.[1]?.toUpperCase() || 'JPEG';
+    doc.addImage(logoData, logoType, margin, y - 10, 60, 40);
+  } catch (error) {
+    logoWarning = `Invoice PDF was created without the pharmacy logo: ${error.message}`;
   }
 
   doc.setFontSize(18);
-  doc.text(settings?.pharmacy_name || 'GenPharma', margin + 72, y);
+  if (pharmacy.pharmacyName) doc.text(pharmacy.pharmacyName, margin + 72, y);
   y += 20;
   doc.setFontSize(10);
-  doc.text([settings?.address_line_1, settings?.address_line_2].filter(Boolean).join(', '), margin, y);
-  y += 14;
-  doc.text([settings?.city, settings?.state, settings?.pin_code].filter(Boolean).join(' - '), margin, y);
-  y += 14;
-  doc.text([settings?.phone_number, settings?.email].filter(Boolean).join(' • '), margin, y);
+  const pharmacyDetails = [
+    pharmacy.ownerName,
+    pharmacy.address,
+    pharmacy.cityState,
+    pharmacy.contact,
+    pharmacy.website,
+    pharmacy.gstin ? `GSTIN: ${pharmacy.gstin}` : '',
+    pharmacy.drugLicenseNumber ? `Drug Licence: ${pharmacy.drugLicenseNumber}` : '',
+    pharmacy.pharmacistLicenseNumber ? `Pharmacist Licence: ${pharmacy.pharmacistLicenseNumber}` : '',
+    pharmacy.pharmacistLicenseExpiry ? `Pharmacist Licence Expiry: ${pharmacy.pharmacistLicenseExpiry}` : '',
+  ].filter(Boolean);
+  pharmacyDetails.forEach((detail) => {
+    doc.text(detail, margin, y);
+    y += 14;
+  });
+  y += 8;
   y += 24;
   doc.setFontSize(12);
   doc.text(`Invoice No: ${invoice?.invoice_no || ''}`, margin, y);
@@ -131,8 +164,11 @@ export function exportInvoicePdf(invoice, settings = {}) {
   doc.text(`Grand Total: ${totalAmount}`, margin + 405, finalY);
 
   doc.setFontSize(10);
-  doc.text('Thank you for your business.', margin, Math.min(pageHeight - 40, finalY + 30));
+  if (pharmacy.invoiceFooter) {
+    doc.text(pharmacy.invoiceFooter, margin, Math.min(pageHeight - 40, finalY + 30));
+  }
   doc.text('Authorized Signature', pageWidth - margin - 120, Math.min(pageHeight - 40, finalY + 30));
 
   doc.save(`invoice-${invoice?.invoice_no || 'preview'}.pdf`);
+  return { warning: logoWarning };
 }

@@ -432,9 +432,14 @@ export function BillingPage() {
     window.print();
   };
 
-  const handleDownload = () => {
+  const handleDownload = async () => {
     if (previewInvoice) {
-      exportInvoicePdf(previewInvoice, settings);
+      try {
+        const result = await exportInvoicePdf(previewInvoice, settings);
+        if (result.warning) showToast(result.warning, 'error');
+      } catch (err) {
+        showToast(err.message || 'Unable to download invoice PDF.', 'error');
+      }
     }
   };
 

@@ -10,6 +10,7 @@ import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { exportInvoicePdf } from '../utils/exporters';
 import { resolvePharmacyLogo } from '../utils/logoUtils';
 import { getInvoiceDrugClassification } from '../utils/drugClassification';
+import { getPharmacyInvoiceProfile } from '../utils/pharmacyInvoiceProfile';
 
 function normalizeInvoiceForPreview(invoice, extra = {}) {
   if (!invoice) return null;
@@ -52,6 +53,7 @@ function normalizeInvoiceForPreview(invoice, extra = {}) {
 
 function buildInvoicePrintHtml(invoice, settings) {
   const showClassification = Boolean(settings?.show_drug_classification);
+  const pharmacy = getPharmacyInvoiceProfile(settings);
   const rows = (invoice?.items || []).map((item) => {
     const classification = getInvoiceDrugClassification(item, settings) || 'Standard';
     const packQuantity = Number(item.pack_quantity || 0);
@@ -101,12 +103,17 @@ function buildInvoicePrintHtml(invoice, settings) {
         <div class="card">
           <div class="header">
             <div>
-              <img src="${resolvePharmacyLogo(settings)}" alt="GenPharma logo" style="height:56px;width:auto;border-radius:16px;" />
-              <h2 style="margin:8px 0 4px 0;">${settings?.pharmacy_name || 'GenPharma'}</h2>
-              <div class="meta">${[settings?.address_line_1, settings?.address_line_2].filter(Boolean).join(', ')}</div>
-              <div class="meta">${[settings?.city, settings?.state, settings?.pin_code].filter(Boolean).join(' - ')}</div>
-              <div class="meta">${[settings?.phone_number, settings?.email].filter(Boolean).join(' • ')}</div>
-              <div class="meta">GSTIN: ${settings?.gstin || '—'}</div>
+              <img src="${resolvePharmacyLogo(settings)}" alt="Pharmacy logo" style="height:56px;width:auto;border-radius:16px;" />
+              <h2 style="margin:8px 0 4px 0;">${pharmacy.pharmacyName}</h2>
+              <div class="meta">${pharmacy.ownerName}</div>
+              <div class="meta">${pharmacy.address}</div>
+              <div class="meta">${pharmacy.cityState}</div>
+              <div class="meta">${pharmacy.contact}</div>
+              <div class="meta">${pharmacy.website}</div>
+              ${pharmacy.gstin ? `<div class="meta">GSTIN: ${pharmacy.gstin}</div>` : ''}
+              ${pharmacy.drugLicenseNumber ? `<div class="meta">Drug Licence: ${pharmacy.drugLicenseNumber}</div>` : ''}
+              ${pharmacy.pharmacistLicenseNumber ? `<div class="meta">Pharmacist Licence: ${pharmacy.pharmacistLicenseNumber}</div>` : ''}
+              ${pharmacy.pharmacistLicenseExpiry ? `<div class="meta">Pharmacist Licence Expiry: ${pharmacy.pharmacistLicenseExpiry}</div>` : ''}
             </div>
             <div style="min-width:260px;">
               <h3 style="margin:0 0 6px 0;">Invoice</h3>
@@ -136,10 +143,7 @@ function buildInvoicePrintHtml(invoice, settings) {
               <div style="display:flex;justify-content:space-between;font-weight:700;">Grand Total <span>${formatCurrency(totalAmount)}</span></div>
             </div>
           </div>
-          <div class="footer">
-            <p style="margin:0 0 8px 0; font-weight:700;">Thank you for your business.</p>
-            <p>${settings?.invoice_footer || 'Thank you for your business.'}</p>
-          </div>
+          ${pharmacy.invoiceFooter ? `<div class="footer"><p>${pharmacy.invoiceFooter}</p></div>` : ''}
         </div>
       </body>
     </html>`;
@@ -245,9 +249,14 @@ export function CustomersPage() {
     setPreviewModalOpen(true);
   };
 
-  const handleInvoiceDownload = (invoice) => {
+  const handleInvoiceDownload = async (invoice) => {
     const normalized = normalizeInvoiceForPreview(invoice, { customer: history?.customer || selectedCustomer || null });
-    exportInvoicePdf(normalized, settings);
+    try {
+      const result = await exportInvoicePdf(normalized, settings);
+      if (result.warning) showToast(result.warning, 'error');
+    } catch (err) {
+      showToast(err.message || 'Unable to download invoice PDF.', 'error');
+    }
   };
 
   const handleInvoicePrint = (invoice) => {
@@ -601,7 +610,7 @@ export function CustomersPage() {
           printWindow.document.close();
           printWindow.focus();
           setTimeout(() => printWindow.print(), 250);
-        }} onDownload={() => exportInvoicePdf(previewInvoice, settings)} onBack={() => setPreviewModalOpen(false)} onNewBill={() => setPreviewModalOpen(false)} /> : null}
+        }} onDownload={() => handleInvoiceDownload(previewInvoice)} onBack={() => setPreviewModalOpen(false)} onNewBill={() => setPreviewModalOpen(false)} /> : null}
       </Modal>
     </div>
   );

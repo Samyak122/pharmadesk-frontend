@@ -1,5 +1,5 @@
 import defaultLogo from '../assets/images/logo.jpeg';
 
 export function resolvePharmacyLogo(settings = {}) {
-  return defaultLogo;
+  return settings.logo_url?.trim() || defaultLogo;
 }

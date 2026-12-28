@@ -27,8 +27,13 @@ export function AuthProvider({ children }) {
     return data;
   };
 
-  const changeInitialPassword = async (credentials) => {
+  const changePassword = async (credentials) => {
     const { data } = await api.post('/auth/change-password', credentials);
+    return data;
+  };
+
+  const changeInitialPassword = async (credentials) => {
+    const data = await changePassword(credentials);
     logout();
     return data;
   };
@@ -64,7 +69,7 @@ export function AuthProvider({ children }) {
   };
 
   const value = useMemo(
-    () => ({ user, loading, isDemoMode, login, changeInitialPassword, enterDemoMode, register, logout }),
+    () => ({ user, loading, isDemoMode, login, changePassword, changeInitialPassword, enterDemoMode, register, logout }),
     [user, loading, isDemoMode]
   );
 

@@ -1,6 +1,7 @@
 import { formatCurrency } from '../../services/pharmaService';
 import { resolvePharmacyLogo } from '../../utils/logoUtils';
 import { getInvoiceDrugClassification } from '../../utils/drugClassification';
+import { getPharmacyInvoiceProfile } from '../../utils/pharmacyInvoiceProfile';
 
 export function InvoicePrint({ invoice, settings }) {
   if (!invoice) return null;
@@ -39,20 +40,21 @@ export function InvoicePrint({ invoice, settings }) {
   const gstAmount = Number(invoice?.gst_amount ?? rows.reduce((sum, row) => sum + Number(row.gst_amount || 0), 0));
   const totalAmount = Number((subtotal - discountAmount + gstAmount).toFixed(2));
   const amountInWords = `${formatCurrency(totalAmount)} Only`;
+  const pharmacy = getPharmacyInvoiceProfile(settings);
 
   return (
     <div className="invoice-print-only w-full bg-white p-0 text-slate-900">
       <div className="invoice-print-page w-full border border-slate-200 bg-white p-6 sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-6 border-b border-slate-200 pb-6">
           <div className="space-y-3">
-            <img src={resolvePharmacyLogo(settings)} alt="GenPharma logo" className="h-16 w-auto rounded-2xl object-contain" />
+            <img src={resolvePharmacyLogo(settings)} alt="Pharmacy logo" className="h-16 w-auto rounded-2xl object-contain" />
             <div>
-              <h2 className="text-2xl font-semibold text-slate-900">{settings?.pharmacy_name || 'GenPharma'}</h2>
-              <p className="text-sm text-slate-600">{settings?.owner_name || 'Owner Name'}</p>
-              <p className="text-sm text-slate-600">{[settings?.address_line_1, settings?.address_line_2].filter(Boolean).join(', ')}</p>
-              <p className="text-sm text-slate-600">{[settings?.city, settings?.state, settings?.pin_code].filter(Boolean).join(' - ')}</p>
-              <p className="text-sm text-slate-600">{settings?.phone_number} • {settings?.email}</p>
-              <p className="text-sm text-slate-600">{settings?.website}</p>
+              <h2 className="text-2xl font-semibold text-slate-900">{pharmacy.pharmacyName}</h2>
+              {pharmacy.ownerName ? <p className="text-sm text-slate-600">{pharmacy.ownerName}</p> : null}
+              {pharmacy.address ? <p className="text-sm text-slate-600">{pharmacy.address}</p> : null}
+              {pharmacy.cityState ? <p className="text-sm text-slate-600">{pharmacy.cityState}</p> : null}
+              {pharmacy.contact ? <p className="text-sm text-slate-600">{pharmacy.contact}</p> : null}
+              {pharmacy.website ? <p className="text-sm text-slate-600">{pharmacy.website}</p> : null}
             </div>
           </div>
           <div className="min-w-[260px] rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
@@ -61,8 +63,10 @@ export function InvoicePrint({ invoice, settings }) {
             <p>Invoice Date: {invoice.invoice_date}</p>
             <p>Payment Method: {invoice.payment_method}</p>
             <p>Payment Status: {invoice.payment_status}</p>
-            <p>GSTIN: {settings?.gstin}</p>
-            <p>Drug License: {settings?.drug_license_number}</p>
+            {pharmacy.gstin ? <p>GSTIN: {pharmacy.gstin}</p> : null}
+            {pharmacy.drugLicenseNumber ? <p>Drug Licence: {pharmacy.drugLicenseNumber}</p> : null}
+            {pharmacy.pharmacistLicenseNumber ? <p>Pharmacist Licence: {pharmacy.pharmacistLicenseNumber}</p> : null}
+            {pharmacy.pharmacistLicenseExpiry ? <p>Pharmacist Licence Expiry: {pharmacy.pharmacistLicenseExpiry}</p> : null}
           </div>
         </div>
 
@@ -129,7 +133,7 @@ export function InvoicePrint({ invoice, settings }) {
         <div className="mt-8 flex flex-wrap items-end justify-between gap-4 border-t border-slate-200 pt-6">
           <div>
             <p className="text-sm font-semibold text-slate-900">Thank You</p>
-            <p className="text-sm text-slate-600">{settings?.invoice_footer || 'Thank you for your business.'}</p>
+            <p className="text-sm text-slate-600">{pharmacy.invoiceFooter}</p>
           </div>
           <div className="text-sm text-slate-600">
             <p className="font-semibold text-slate-900">Authorized Signature</p>

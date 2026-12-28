@@ -6,8 +6,9 @@ import { Loader } from '../components/common/Loader';
 import { EmptyState } from '../components/common/EmptyState';
 import { ResponsiveContainer, LineChart, Line, CartesianGrid, XAxis, YAxis, Tooltip } from 'recharts';
 import { useTheme } from '../context/ThemeContext';
-import { getDashboardSummary, getSalesChart, listInventory, listInvoices } from '../services/pharmaService';
+import { getDashboardSummary, getSalesChart, getSettings, listInventory, listInvoices } from '../services/pharmaService';
 import { formatMetricValue } from '../utils/dashboardUtils';
+import { resolvePharmacyLogo } from '../utils/logoUtils';
 
 const cards = [
   { key: 'todaySales', title: 'Today\'s Sales', icon: DollarSign, accent: 'from-emerald-500 to-emerald-600', type: 'currency' },
@@ -26,16 +27,18 @@ export function DashboardPage() {
   const [summary, setSummary] = useState(null);
   const [chartData, setChartData] = useState([]);
   const [inventoryBatches, setInventoryBatches] = useState([]);
+  const [pharmacySettings, setPharmacySettings] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   const loadDashboard = async () => {
     try {
-      const [summaryData, chartResponse, inventoryData, invoiceData] = await Promise.all([
+      const [summaryData, chartResponse, inventoryData, invoiceData, settingsData] = await Promise.all([
         getDashboardSummary(),
         getSalesChart(),
         listInventory({}),
         listInvoices(),
+        getSettings(),
       ]);
 
       const today = new Date().toISOString().slice(0, 10);
@@ -55,6 +58,7 @@ export function DashboardPage() {
       });
       setChartData(chartResponse || []);
       setInventoryBatches(inventoryData || []);
+      setPharmacySettings(settingsData || null);
     } catch (err) {
       setError(err.response?.data?.message || 'Cannot connect to server.');
     } finally {
@@ -101,6 +105,27 @@ export function DashboardPage() {
           </motion.div>
         ))}
       </div>
+
+      {pharmacySettings ? (
+        <section className="rounded-[28px] border border-slate-200 bg-white p-6 shadow-sm">
+          <div className="flex flex-wrap items-start gap-4">
+            <img src={resolvePharmacyLogo(pharmacySettings)} alt="Pharmacy logo" className="h-16 w-16 rounded-2xl object-cover" />
+            <div className="min-w-0 flex-1">
+              <h2 className="text-xl font-semibold text-slate-900">{pharmacySettings.pharmacy_name || 'Pharmacy Profile'}</h2>
+              {pharmacySettings.owner_name ? <p className="mt-1 text-sm text-slate-600">Owner: {pharmacySettings.owner_name}</p> : null}
+              <p className="mt-1 text-sm text-slate-600">{[pharmacySettings.address_line_1, pharmacySettings.address_line_2, pharmacySettings.city, pharmacySettings.state, pharmacySettings.pin_code].filter(Boolean).join(', ')}</p>
+              <p className="mt-1 text-sm text-slate-600">{[pharmacySettings.phone_number, pharmacySettings.email].filter(Boolean).join(' • ')}</p>
+            </div>
+            <button type="button" onClick={() => navigate('/settings')} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Pharmacy Profile</button>
+          </div>
+          <div className="mt-4 grid gap-2 text-sm text-slate-600 sm:grid-cols-2">
+            {pharmacySettings.gstin ? <p>GSTIN: {pharmacySettings.gstin}</p> : null}
+            {pharmacySettings.drug_license_number ? <p>Drug Licence: {pharmacySettings.drug_license_number}</p> : null}
+            {pharmacySettings.license_number ? <p>Pharmacist Licence: {pharmacySettings.license_number}</p> : null}
+            {pharmacySettings.license_expiry_date ? <p>Pharmacist Licence Expiry: {pharmacySettings.license_expiry_date}</p> : null}
+          </div>
+        </section>
+      ) : null}
 
       <div className="grid gap-4 lg:grid-cols-4">
         {[

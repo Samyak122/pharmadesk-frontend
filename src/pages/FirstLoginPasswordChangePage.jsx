@@ -20,16 +20,21 @@ export function FirstLoginPasswordChangePage() {
       setError('Choose a password different from the temporary password.');
       return;
     }
+    if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{10,100}$/.test(form.new_password)) {
+      setError('Use at least 10 characters with uppercase, lowercase, a number, and a symbol.');
+      return;
+    }
 
     setSaving(true);
     try {
       await changeInitialPassword({
         current_password: form.current_password,
         new_password: form.new_password,
+        confirm_new_password: form.confirm_password,
       });
       navigate('/login', { replace: true });
     } catch (requestError) {
-      setError(requestError.response?.data?.message || 'Unable to change password.');
+      setError(requestError.response?.data?.details?.[0] || requestError.response?.data?.message || 'Unable to change password.');
     } finally {
       setSaving(false);
     }
@@ -59,7 +64,7 @@ export function FirstLoginPasswordChangePage() {
           New password
           <input
             required
-            minLength={6}
+            minLength={10}
             type="password"
             autoComplete="new-password"
             value={form.new_password}
@@ -71,7 +76,7 @@ export function FirstLoginPasswordChangePage() {
           Confirm new password
           <input
             required
-            minLength={6}
+            minLength={10}
             type="password"
             autoComplete="new-password"
             value={form.confirm_password}
